@@ -102,3 +102,60 @@ signature is being changed for some other reason.
 
 (The two allocations *inside* `endGeometryPassAndRenderLighting` were local to the function
 body and are already gone.)
+
+## Pin 4 — Fewer, larger leaf cards in the ash's L2
+
+L0, L1 and L2 all carry the same 880 leaf cards (1760 triangles); only the branches thin out.
+L2 is drawn from 50 to 100 m, where a single card covers a handful of pixels, and the trees
+measure vertex-bound: trimming L2's cards to outlines made it 0.95 ms slower in recording 007,
+not faster. Merging neighbouring cards into larger clump cards, with a baked clump texture,
+should cut L2's vertex work several times over. L1 could follow if L2 holds up visually.
+
+What has to hold: the silhouette and density at 50 m must still match L1 closely enough that
+the dither between them does not show, and the clump texture must keep the alpha cutoff
+behaviour of `leaves.png` so the shadow and pre-pass programs need no change. The Blender
+source is `~/OneDrive/blender/55_ash_tree/tree.blend`.
+
+## Pin 5 — Anchored shadow maps as an engine interface
+
+Static casters (terrain, trees) are redrawn into the camera cascades every frame although they
+never move. In recording 007 that is 0.66 ms of terrain plus 1.39 ms of trees.
+
+Design:
+- The camera cascades stay for dynamic objects (characters, vehicles), with the 4096 m one
+  dropped.
+- A new engine component owns **anchored shadow maps**: each has its own light matrix and map
+  (about 1024 m across), bound to a frame from an SSBO the same way a planet's
+  position/orientation/velocity/angular velocity is, so it rides with the body instead of the
+  camera.
+- The interface lets the caller create such a map and say which casters render into it, e.g.
+  this scatter set and this CDLOD body only. The component decides itself when to redraw: when
+  the sun has turned or the camera has moved far enough inside the covered area.
+- `GraphicsEngine` stays a thin handler that forwards to the component. The lighting pass looks
+  up the camera cascades and the anchored maps and takes the darker result.
+- The game layer only sets it up: one anchored map for the planet, with the trees and the
+  ground assigned to it.
+
+What has to hold: Pin 2 first (a stable light basis and texel snapping), since a map that
+rerolls its basis every frame cannot be cached. The redraw threshold for the sun's turn is
+tuned by eye against the planet's spin.
+
+## Pin 6 — Baking the far scene and redrawing it every few frames
+
+Draw everything beyond about 1 km into a cached buffer and redraw that only every N frames,
+with the near scene live every frame.
+
+Why it was left: the saving looks small next to its complexity.
+- Turning the camera invalidates a screen-space bake at once. A cube map around the camera
+  survives turning but costs about six times the far content per refresh; a screen-space bake
+  with a margin and depth reprojection is cheaper but shows gaps on fast turns.
+- At 1 km on a 2560 px screen, 1 m of travel shifts the image about 1.5 px. Walking is fine,
+  a ship at 100 m/s is not, and at altitude nearly everything is far. Refresh by distance
+  moved, not by frame count.
+- A refresh done in one frame is a spike; it has to be sliced (one cube face per frame).
+- Terrain is continuous, so the 1 km boundary needs a soft blend like the impostor fade.
+
+In recording 007 the far content is mostly the impostors from 1 to 2 km and the horizon
+terrain; estimated under 1 ms. Measure the ceiling before building anything: stop drawing
+terrain and impostors past 1 km and compare. A cheaper attack on the same cost is simpler
+terrain shading past some distance, without the full per-pixel noise.
