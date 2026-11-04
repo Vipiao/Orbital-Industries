@@ -254,8 +254,8 @@ const float k_coverBlendMetres = 20.0;
 // Where the ground has given up holding anything and is bare rock. Placed off
 // what the octaves actually reach -- a little over half a rise per run at the
 // steepest -- so the flanks turn to rock while the floors between them do not.
-const float k_rockSlopeFrom = 0.20;
-const float k_rockSlopeTo = 0.45;
+const float k_rockSlopeFrom = 0.40;
+const float k_rockSlopeTo = 0.65;
 
 // A stand-in for a material, and the whole of what this surface has to say about
 // its own colour for now.
