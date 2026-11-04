@@ -79,8 +79,8 @@ ScatterSetConfig PlanetPropsGraphics::setConfig(const PropPatchGrid& grid) {
     config.m_kinds = {tree};
     config.m_maxPatches = grid.maxPatchesWithin(keepReach(config.drawDistance()));
     config.m_itemsPerPatch = k_candidatesPerSide * k_candidatesPerSide;
-    // The nearest, out to 64 m
-    config.m_shadowCascades = 1;
+    // The near two, out to 64 m
+    config.m_shadowCascades = 2;
     return config;
 }
 
