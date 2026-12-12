@@ -7,9 +7,9 @@
 #include "../game_base/Creative.h"
 #include "../game_base/GameBase.h"
 #include "../game_base/Grid.h"
-#include "../network/INetworkTransport.h"
 #include "../physics/RigidBody.h"
 #include "graphics/GraphicsEngine.h"
+#include "net/INetworkTransport.h"
 #include "debug/DebugRenderer.h"
 
 #include <cassert>

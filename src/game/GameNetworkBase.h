@@ -31,7 +31,7 @@
 #include "../characters/digibot/DigibotInput.h"
 #include "../game_base/StructuralCommand.h"
 #include "../game_base/cockpit/CockpitDockingCoordinator.h"
-#include "../network/INetworkTransport.h"
+#include "net/INetworkTransport.h"
 
 #include <cstddef>
 #include <cstdint>

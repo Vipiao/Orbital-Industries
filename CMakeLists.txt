@@ -51,32 +51,30 @@ if(UTILS_DIR AND NOT TARGET utils)
 endif()
 add_subdirectory(${ENGINE_DIR} ${CMAKE_BINARY_DIR}/engine-build)
 
-# --- GameNetworkingSockets (BSD-3) ------------------------------------------
-# Built from source via FetchContent; needs system protobuf + OpenSSL:
+# --- Shared networking library -------------------------------------------------
+# The transport interface and its decorators (Net::net) and the GameNetworkingSockets
+# backend, direct IP (Net::gns), which the net library builds from source; that needs
+# system protobuf + OpenSSL:
 #   apt install libprotobuf-dev protobuf-compiler libssl-dev
-if(NOT TARGET GameNetworkingSockets::static)
-    include(FetchContent)
-    set(GAMENETWORKINGSOCKETS_BUILD_EXAMPLES OFF CACHE BOOL "" FORCE)
-    set(GAMENETWORKINGSOCKETS_BUILD_TESTS OFF CACHE BOOL "" FORCE)
-    set(BUILD_STATIC_LIB ON CACHE BOOL "" FORCE)
-    set(BUILD_SHARED_LIB OFF CACHE BOOL "" FORCE)
-    FetchContent_Declare(GameNetworkingSockets
-        GIT_REPOSITORY https://github.com/ValveSoftware/GameNetworkingSockets.git
-        GIT_TAG        v1.4.1
-        GIT_SHALLOW    TRUE
-    )
-    FetchContent_MakeAvailable(GameNetworkingSockets)
-
-    # Third-party code builds silently: the warning flags above are
-    # directory-scoped and would otherwise apply to Valve's sources too.
-    if(TARGET GameNetworkingSockets_s)
-        if(MSVC)
-            target_compile_options(GameNetworkingSockets_s PRIVATE /w)
-        else()
-            target_compile_options(GameNetworkingSockets_s PRIVATE -w)
+# Found next to this repo's folder (~/repos/15_net/net) unless NET_DIR is set.
+set(NET_DIR "" CACHE PATH "Path to the shared networking library repo")
+if(NOT NET_DIR)
+    foreach(candidate
+            "${CMAKE_SOURCE_DIR}/../net"
+            "${CMAKE_SOURCE_DIR}/../15_net/net"
+            "${CMAKE_SOURCE_DIR}/../../15_net/net")
+        if(EXISTS "${candidate}/CMakeLists.txt")
+            set(NET_DIR "${candidate}")
+            break()
         endif()
-    endif()
+    endforeach()
 endif()
+if(NOT EXISTS "${NET_DIR}/CMakeLists.txt")
+    message(FATAL_ERROR "The net library was not found; configure with -DNET_DIR=...")
+endif()
+set(NET_WITH_GNS ON CACHE BOOL "" FORCE)
+set(NET_WITH_STEAM OFF CACHE BOOL "" FORCE)
+add_subdirectory(${NET_DIR} ${CMAKE_BINARY_DIR}/net-build)
 
 # Specify output directory for the executable
 set(CMAKE_RUNTIME_OUTPUT_DIRECTORY ${CMAKE_SOURCE_DIR}/bin)
@@ -105,9 +103,10 @@ list(APPEND SRC_FILES "${CMAKE_SOURCE_DIR}/main.cpp")
 # Add the executable
 add_executable(OrbitalIndustries ${SRC_FILES})
 
-# The game depends on the engine and directly on the shared utils library.
+# The game depends on the engine and directly on the shared utils and net libraries.
 target_link_libraries(OrbitalIndustries PRIVATE
     GraphicsEngine::graphics
     Utils::utils
-    GameNetworkingSockets::static
+    Net::net
+    Net::gns
 )
